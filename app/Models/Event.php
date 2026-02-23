@@ -14,11 +14,13 @@ class Event extends Model
         'title',
         'status',
         'category',
+        'price',
         'start_date',
         'end_date',
         'description',
         'event_activity',
         'event_photo',
+        'proposal_link',
         'participant',
         'committee',
     ];
@@ -28,6 +30,7 @@ class Event extends Model
         'end_date' => 'date',
         'participant' => 'integer',
         'committee' => 'integer',
+        'price' => 'decimal:2',
     ];
 
     public function sdgs()

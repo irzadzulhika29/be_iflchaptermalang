@@ -25,9 +25,11 @@ class EventController extends Controller
     public function index()
     {
         try {
-            $events = Event::with(['sdgs' => function ($query) {
-                $query->select('sdgs.id', 'sdgs.name', 'sdgs.code', 'sdgs.sort_order');
-            }])->get();
+            $events = Event::with([
+                'sdgs' => function ($query) {
+                    $query->select('sdgs.id', 'sdgs.name', 'sdgs.code', 'sdgs.sort_order');
+                }
+            ])->get();
 
             return response()->json([
                 'status' => 'success',
@@ -48,11 +50,13 @@ class EventController extends Controller
             'title',
             'status',
             'category',
+            'price',
             'start_date',
             'end_date',
             'description',
             'event_activity',
             'event_photo',
+            'proposal_link',
             'participant',
             'committee',
             'sdgs'
@@ -63,11 +67,13 @@ class EventController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'status' => ['required', 'in:open,closed'],
             'category' => ['required', 'in:program,project'],
+            'price' => ['required', 'numeric', 'min:0'],
             'start_date' => ['required', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'description' => ['required', 'string'],
             'event_activity' => ['required', 'string'],
             'event_photo' => ['required', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
+            'proposal_link' => ['nullable', 'string'],
             'participant' => ['required', 'integer'],
             'committee' => ['required', 'integer'],
             'sdgs' => ['nullable', 'array'],
@@ -108,7 +114,6 @@ class EventController extends Controller
                 $uniqueSdgIds = array_unique($sdgIds);
                 $existingSdgs = Sdg::whereIn('id', $sdgIds)->get();
 
-                // Validate unique SDG ids
                 if (count($uniqueSdgIds) !== count($sdgIds)) {
                     return response()->json([
                         'status' => 'error',
@@ -116,7 +121,6 @@ class EventController extends Controller
                     ], 422);
                 }
 
-                // Validate all SDGs exist
                 if ($existingSdgs->count() !== count($sdgIds)) {
                     return response()->json([
                         'status' => 'error',
@@ -153,9 +157,11 @@ class EventController extends Controller
 
     public function show(string $id)
     {
-        $event =  Event::with(['sdgs' => function ($query) {
-            $query->select('sdgs.id', 'sdgs.name', 'sdgs.code', 'sdgs.sort_order');
-        }])->find($id);
+        $event = Event::with([
+            'sdgs' => function ($query) {
+                $query->select('sdgs.id', 'sdgs.name', 'sdgs.code', 'sdgs.sort_order');
+            }
+        ])->find($id);
 
         if (!$event) {
             return response()->json([
@@ -193,11 +199,13 @@ class EventController extends Controller
             'title',
             'status',
             'category',
+            'price',
             'start_date',
             'end_date',
             'description',
             'event_activity',
             'event_photo',
+            'proposal_link',
             'participant',
             'committee',
             'sdgs'
@@ -207,11 +215,13 @@ class EventController extends Controller
             'title' => ['sometimes', 'string', 'max:255'],
             'status' => ['sometimes', 'in:open,closed'],
             'category' => ['sometimes', 'in:program,project'],
+            'price' => ['sometimes', 'numeric', 'min:0'],
             'start_date' => ['sometimes', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'description' => ['sometimes', 'string'],
             'event_activity' => ['sometimes', 'string'],
             'event_photo' => ['sometimes', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
+            'proposal_link' => ['nullable', 'url', 'string'],
             'participant' => ['sometimes', 'integer'],
             'committee' => ['sometimes', 'integer'],
             'sdgs' => ['nullable', 'array'],

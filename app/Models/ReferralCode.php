@@ -94,7 +94,7 @@ class ReferralCode extends Model
         $this->increment('used_count');
     }
 
-    public function calculateDiscountAmount(float $originalPrice): float
+    public function calculateDiscount(float $originalPrice): float
     {
         if ($this->discount_type === self::DISCOUNT_TYPE_FIXED) {
             return min($this->discount_value, $originalPrice);
@@ -104,7 +104,9 @@ class ReferralCode extends Model
         return 0;
     }
 
-    public function getRemainingUses(): ?int
+    protected $appends = ['remaining_usage', 'discount_text'];
+
+    public function getRemainingUsageAttribute(): ?int
     {
         if ($this->max_uses === null) {
             return null;
@@ -113,9 +115,9 @@ class ReferralCode extends Model
         return max(0, $this->max_uses - $this->used_count);
     }
 
-    public function getDiscountText(): string
+    public function getDiscountTextAttribute(): string
     {
-        if ($this->discount_type === self::DISCOUNT_TYPE_FIXED) {
+        if ($this->discount_type === self::DISCOUNT_TYPE_PERCENTAGE) {
             return $this->discount_value . '%';
         }
         return 'Rp ' . number_format($this->discount_value, 0, ',', '.');

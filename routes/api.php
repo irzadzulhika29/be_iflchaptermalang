@@ -50,7 +50,8 @@ Route::prefix('v1')->group(function () {
       Route::post('/update-password', [ProfileController::class, 'updatePassword']);
     });
 
-    Route::get('/volunteer/referral-code/validate/{code}', [ReferralCodeController::class, 'validateReferralCode']);
+    Route::post('/volunteer/events/{eventId}/validate-referral', [ReferralCodeController::class, 'validateReferralCode']);
+    Route::get('/volunteer/events/{eventId}/referral-codes', [ReferralCodeController::class, 'getAvailableReferralCodes']);
 
     // Volunteer Registration Routes
     Route::middleware(['jwt.verify', 'verified'])->group(function () {

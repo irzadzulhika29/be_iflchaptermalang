@@ -14,6 +14,11 @@ use App\Models\ReferralCode;
 class VolunteerRegistrationController extends Controller
 {
     /**
+     * Maksimal jumlah pendaftar volunteer untuk setiap event
+     */
+    const MAX_PARTICIPANTS = 12;
+
+    /**
      * Get profile data untuk pre-filling form (chat form style)
      * Endpoint: GET /api/v1/volunteer/registration/form-data
      */
@@ -67,6 +72,10 @@ class VolunteerRegistrationController extends Controller
                 'status' => 'success',
                 'message' => 'Available events retrieved successfully',
                 'data' => $events->map(function ($event) {
+                    $currentRegistrations = VolunteerRegistration::where('event_id', $event->id)
+                        ->where('status', '!=', VolunteerRegistration::STATUS_CANCELLED)
+                        ->count();
+
                     return [
                         'id' => $event->id,
                         'title' => $event->title,
@@ -74,6 +83,12 @@ class VolunteerRegistrationController extends Controller
                         'end_date' => $event->end_date?->format('Y-m-d'),
                         'description' => $event->description,
                         'event_photo' => $event->event_photo,
+                        'quota_info' => [
+                            'max_participants' => self::MAX_PARTICIPANTS,
+                            'current_registrations' => $currentRegistrations,
+                            'available_slots' => max(0, self::MAX_PARTICIPANTS - $currentRegistrations),
+                            'is_full' => $currentRegistrations >= self::MAX_PARTICIPANTS,
+                        ],
                     ];
                 }),
             ]);
@@ -146,6 +161,23 @@ class VolunteerRegistrationController extends Controller
                 ], 409);
             }
 
+            // Cek kuota maksimal pendaftar (maksimal 12 pendaftar)
+            $currentRegistrations = VolunteerRegistration::where('event_id', $event->id)
+                ->where('status', '!=', VolunteerRegistration::STATUS_CANCELLED)
+                ->count();
+
+            if ($currentRegistrations >= self::MAX_PARTICIPANTS) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Maaf, kuota pendaftar untuk event ini sudah penuh (maksimal ' . self::MAX_PARTICIPANTS . ' pendaftar)',
+                    'data' => [
+                        'max_participants' => self::MAX_PARTICIPANTS,
+                        'current_registrations' => $currentRegistrations,
+                        'available_slots' => 0,
+                    ]
+                ], 409);
+            }
+
             // Mulai database transaction
             DB::beginTransaction();
 
@@ -162,30 +194,10 @@ class VolunteerRegistrationController extends Controller
                         ->where('event_id', $event->id)
                         ->first();
 
-                    if (!$referralCodeObject) {
-                        DB::rollBack();
-                        return response()->json([
-                            'status' => 'error',
-                            'message' => 'Kode referral tidak valid atau sudah tidak berlaku',
-                            'data' => [
-                                'invalid_reason' => $referralCodeObject->getInvalidReason(),
-                            ]
-                        ], 400);
+                    if ($referralCodeObject) {
+                        $discountAmount = $referralCodeObject->calculateDiscount($originalPrice);
+                        $referralCodeUsed = $referralCodeObject->code;
                     }
-
-                    if (!$referralCodeObject->isValid()) {
-                        DB::rollBack();
-                        return response()->json([
-                            'status' => 'error',
-                            'message' => 'Kode referral tidak valid atau sudah tidak berlaku',
-                            'data' => [
-                                'invalid_reason' => $referralCodeObject->getInvalidReason(),
-                            ]
-                        ], 400);
-                    }
-
-                    $discountAmount = $referralCodeObject->calculateDiscountAmount($originalPrice);
-                    $referralCodeUsed = $referralCodeObject->code;
                 }
 
                 $finalPrice = $originalPrice - $discountAmount;
@@ -211,11 +223,17 @@ class VolunteerRegistrationController extends Controller
                     'final_price' => $finalPrice,
                 ]);
 
-                if ($referralCodeUsed && $referralCodeObject) {
-                    $referralCodeObject->incrementUsedCount();
+                // Mark referral code usage as 'used' jika ada
+                if ($referralCodeUsed) {
+                    $usage = \App\Models\ReferralCodeUsage::where('user_id', $user->id)
+                        ->where('event_id', $event->id)
+                        ->first();
+
+                    if ($usage) {
+                        $usage->markAsUsed();
+                    }
                 }
 
-                // Update user profile jika ada perubahan data (email, name, phone_number)
                 $userUpdated = false;
                 $updateData = [];
 
@@ -229,8 +247,6 @@ class VolunteerRegistrationController extends Controller
                     $userUpdated = true;
                 }
 
-                // Note: Email biasanya tidak diupdate karena sudah unik dan terverifikasi
-
                 if ($userUpdated) {
                     $user->update($updateData);
                 }
@@ -238,6 +254,11 @@ class VolunteerRegistrationController extends Controller
                 DB::commit();
 
                 $registration->load('event:id,title,start_date');
+
+                // Hitung ulang jumlah pendaftar setelah commit
+                $currentRegistrationsCount = VolunteerRegistration::where('event_id', $event->id)
+                    ->where('status', '!=', VolunteerRegistration::STATUS_CANCELLED)
+                    ->count();
 
                 return response()->json([
                     'status' => 'success',
@@ -264,6 +285,11 @@ class VolunteerRegistrationController extends Controller
                             'final_price' => $registration->final_price,
                             'referral_code_used' => $registration->referral_code_used,
                             'has_discount' => $registration->discount_amount > 0,
+                        ],
+                        'quota_info' => [
+                            'max_participants' => self::MAX_PARTICIPANTS,
+                            'current_registrations' => $currentRegistrationsCount,
+                            'available_slots' => max(0, self::MAX_PARTICIPANTS - $currentRegistrationsCount),
                         ],
                         'submitted_at' => $registration->created_at->format('Y-m-d H:i:s'),
                     ],

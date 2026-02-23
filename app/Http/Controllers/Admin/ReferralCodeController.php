@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ReferralCode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use App\Models\Event;
 
 class ReferralCodeController extends Controller
 {
@@ -290,4 +291,5 @@ class ReferralCodeController extends Controller
             ],
         ]);
     }
+
 }

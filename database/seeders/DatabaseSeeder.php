@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
       DonationSeeder::class,
       BlogSeeder::class,
       BlogImagesSeeder::class,
+      CloseTheGapTestingSeeder::class,
     ]);
   }
 }

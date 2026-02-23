@@ -13,6 +13,14 @@ return new class extends Migration
      */
     public function up()
     {
+        if (!Schema::hasTable('volunteer_registrations')) {
+            return;
+        }
+
+        if (Schema::hasColumn('volunteer_registrations', 'event_id')) {
+            return;
+        }
+
         Schema::table('volunteer_registrations', function (Blueprint $table) {
             $table->foreignUuid('event_id')->after('user_id')
                 ->constrained('events')
